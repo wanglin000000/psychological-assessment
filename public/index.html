@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>未成年人心理测评系统 - 测试版</title>
+    <style>
+        :root { --primary: #4A90E2; --bg: #F5F7FA; --text: #333; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+        .container { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #fff; display: flex; flex-direction: column; }
+        .header { padding: 20px; text-align: center; background: var(--primary); color: white; font-size: 18px; font-weight: bold; }
+        .content { flex: 1; padding: 20px; overflow-y: auto; }
+        .btn { display: block; width: 100%; padding: 15px; margin: 10px 0; border: none; border-radius: 8px; background: var(--primary); color: white; font-size: 16px; cursor: pointer; text-align: center; }
+        .card { background: #f9f9f9; padding: 15px; margin-bottom: 15px; border-radius: 8px; border: 1px solid #eee; }
+        .hidden { display: none; }
+        .option { padding: 12px; margin: 8px 0; background: #f0f0f0; border-radius: 6px; cursor: pointer; }
+        .option.selected { background: #d0e8ff; border: 1px solid var(--primary); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header" id="header-title">心理测评系统</div>
+        <div class="content" id="app">
+            <!-- 首页 -->
+            <div id="page-home">
+                <div class="card">
+                    <h3>欢迎使用未成年人心理测评系统</h3>
+                    <p>本系统提供专业、科学的心理健康评估。</p>
+                </div>
+                <button class="btn" onclick="showPage('list')">开始测评</button>
+            </div>
+
+            <!-- 列表页 -->
+            <div id="page-list" class="hidden">
+                <div class="card" onclick="startAssessment(1)">
+                    <h4>儿童情绪稳定性测评 (6-12岁)</h4>
+                    <p>共 10 题 | 预计 3 分钟</p>
+                </div>
+                <div class="card" onclick="startAssessment(2)">
+                    <h4>青少年焦虑倾向测评 (13-17岁)</h4>
+                    <p>共 15 题 | 预计 5 分钟</p>
+                </div>
+            </div>
+
+            <!-- 答题页 -->
+            <div id="page-quiz" class="hidden">
+                <div id="question-text" style="font-size: 18px; margin-bottom: 20px;"></div>
+                <div id="options-container"></div>
+                <button class="btn" onclick="nextQuestion()">下一题</button>
+            </div>
+
+            <!-- 支付模拟页 -->
+            <div id="page-payment" class="hidden">
+                <div class="card">
+                    <h3>查看完整报告</h3>
+                    <p>会员专享：深度解析与专业建议</p>
+                    <p style="color: red; font-size: 24px;">¥ 0.00 (测试免费)</p>
+                </div>
+                <button class="btn" onclick="showReport()">立即查看报告</button>
+            </div>
+
+            <!-- 报告页 -->
+            <div id="page-report" class="hidden">
+                <div class="card">
+                    <h3>测评结果：健康</h3>
+                    <p>您的心理状态整体良好，情绪稳定。</p>
+                    <p><strong>建议：</strong>保持规律作息，多参与户外活动。</p>
+                </div>
+                <button class="btn" onclick="showPage('home')">返回首页</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentQuestion = 0;
+        const questions = [
+            "1. 你最近感到心情愉快吗？",
+            "2. 你晚上睡得香吗？",
+            "3. 你觉得学习压力大吗？"
+        ];
+
+        function showPage(pageId) {
+            document.querySelectorAll('.content > div').forEach(el => el.classList.add('hidden'));
+            document.getElementById('page-' + pageId).classList.remove('hidden');
+            const titles = { home: '心理测评系统', list: '选择测评量表', quiz: '正在答题', payment: '查看报告', report: '测评报告' };
+            document.getElementById('header-title').innerText = titles[pageId];
+        }
+
+        function startAssessment(id) {
+            currentQuestion = 0;
+            renderQuestion();
+            showPage('quiz');
+        }
+
+        function renderQuestion() {
+            if (currentQuestion >= questions.length) {
+                showPage('payment');
+                return;
+            }
+            document.getElementById('question-text').innerText = questions[currentQuestion];
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            ['非常不符合', '不太符合', '一般', '比较符合', '非常符合'].forEach(opt => {
+                const div = document.createElement('div');
+                div.className = 'option';
+                div.innerText = opt;
+                div.onclick = () => {
+                    document.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+                    div.classList.add('selected');
+                };
+                container.appendChild(div);
+            });
+        }
+
+        function nextQuestion() {
+            currentQuestion++;
+            renderQuestion();
+        }
+
+        function showReport() {
+            showPage('report');
+        }
+    </script>
+</body>
+</html>
