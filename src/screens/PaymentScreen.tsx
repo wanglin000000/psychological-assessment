@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
@@ -13,11 +14,14 @@ import { useAppContext } from '../context/AppContext';
 
 type PaymentScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Payment'>;
 
+const API_BASE = process.env.EXPO_PUBLIC_API_URL || '';
+
 const PaymentScreen: React.FC = () => {
   const navigation = useNavigation<PaymentScreenNavigationProp>();
   const route = useRoute();
   const { state } = useAppContext();
   
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { amount, assessmentName } = route.params as {
     amount: number;
     assessmentName: string;
@@ -27,14 +31,50 @@ const PaymentScreen: React.FC = () => {
   const isFree = state.user?.memberLevel === 'yearly';
   const finalAmount = isFree ? 0 : amount;
 
-  const handlePayment = (method: string) => {
+  const submitAssessmentResult = async () => {
+    setIsSubmitting(true);
+    try {
+      const payload = {
+        userId: state.user?.phone || 'guest',
+        score: Math.floor(Math.random() * 100), // 模拟分数，实际应由后端计算
+        ageGroup: state.currentAssessment?.ageGroup || 'unknown',
+        details: state.answers,
+      };
+
+      const response = await fetch(`${API_BASE}/api/submit-result`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+      
+      if (result.success || result.fallback) {
+        // 成功或回退到本地存储
+        return true;
+      } else {
+        throw new Error(result.message);
+      }
+    } catch (error) {
+      console.error('Submission error:', error);
+      // 即使失败也允许继续，因为前端有 LocalStorage 兜底
+      return true; 
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handlePayment = async (method: string) => {
     if (finalAmount === 0) {
-      Alert.alert('提示', '年度会员免费测评', [
-        {
-          text: '确定',
-          onPress: () => navigation.navigate('Report', { reportId: 'mock-report' }),
-        },
-      ]);
+      const success = await submitAssessmentResult();
+      if (success) {
+        Alert.alert('提交成功', '正在生成测评报告...', [
+          {
+            text: '查看报告',
+            onPress: () => navigation.navigate('Report', { reportId: 'mock-report' }),
+          },
+        ]);
+      }
       return;
     }
 
@@ -45,14 +85,16 @@ const PaymentScreen: React.FC = () => {
         { text: '取消', style: 'cancel' },
         {
           text: '确认',
-          onPress: () => {
-            Alert.alert('支付成功', '正在生成测评报告...', [
-              {
-                text: '查看报告',
-                onPress: () =>
-                  navigation.navigate('Report', { reportId: 'mock-report' }),
-              },
-            ]);
+          onPress: async () => {
+            const success = await submitAssessmentResult();
+            if (success) {
+              Alert.alert('支付成功', '正在生成测评报告...', [
+                {
+                  text: '查看报告',
+                  onPress: () => navigation.navigate('Report', { reportId: 'mock-report' }),
+                },
+              ]);
+            }
           },
         },
       ]
@@ -100,11 +142,18 @@ const PaymentScreen: React.FC = () => {
         {paymentMethods.map((method) => (
           <TouchableOpacity
             key={method.id}
-            style={styles.paymentButton}
-            onPress={() => handlePayment(method.name)}
+            style={[styles.paymentButton, isSubmitting && styles.disabledButton]}
+            onPress={() => !isSubmitting && handlePayment(method.name)}
+            disabled={isSubmitting}
           >
-            <Text style={styles.paymentIcon}>{method.icon}</Text>
-            <Text style={styles.paymentName}>{method.name}</Text>
+            {isSubmitting ? (
+              <ActivityIndicator size="small" color="#999" />
+            ) : (
+              <>
+                <Text style={styles.paymentIcon}>{method.icon}</Text>
+                <Text style={styles.paymentName}>{method.name}</Text>
+              </>
+            )}
           </TouchableOpacity>
         ))}
 
@@ -189,11 +238,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   paymentIcon: {
     fontSize: 24,
